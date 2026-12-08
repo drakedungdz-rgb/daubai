@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò chơi câu hỏi - Lễ hội truyền thống</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px;
+        }
+        .container { max-width: 1200px; width: 100%; }
+        h1 { text-align: center; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); font-size: 2.2rem; color: #ffd700; }
+        .subtitle { text-align: center; margin-bottom: 25px; opacity: 0.9; font-size: 1rem; }
+        .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 30px; }
+        .board-item {
+            aspect-ratio: 1 / 1; background: linear-gradient(145deg, #ffd700, #ff8c00); border-radius: 15px;
+            display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: bold;
+            color: #1e3c72; cursor: pointer; transition: all 0.3s; box-shadow: 0 8px 0 #b36200, 0 10px 20px rgba(0,0,0,0.3);
+            user-select: none; position: relative;
+        }
+        .board-item:hover:not(.used) { transform: translateY(-5px); box-shadow: 0 13px 0 #b36200, 0 15px 25px rgba(0,0,0,0.3); }
+        .board-item:active:not(.used) { transform: translateY(5px); box-shadow: 0 3px 0 #b36200, 0 5px 10px rgba(0,0,0,0.3); }
+        .board-item.used { background: #555; color: #888; cursor: not-allowed; box-shadow: 0 4px 0 #333; transform: scale(0.95); }
+        .board-item.used::after { content: '✓'; position: absolute; font-size: 1.8rem; opacity: 0.5; }
+        .board-item .number { font-size: 2rem; }
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; padding: 20px;
+            overflow-y: auto;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: linear-gradient(145deg, #2a5298, #1e3c72); border-radius: 20px; padding: 30px;
+            max-width: 750px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            border: 3px solid #ffd700; position: relative; animation: popIn 0.3s ease; margin: auto;
+        }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid rgba(255,215,0,0.3); }
+        .modal-header h2 { color: #ffd700; font-size: 1.5rem; }
+        .question-number { background: #ffd700; color: #1e3c72; padding: 5px 15px; border-radius: 20px; font-weight: bold; }
+        .question-text {
+            font-size: 1.3rem; line-height: 1.6; margin-bottom: 20px; padding: 15px;
+            background: rgba(255,255,255,0.1); border-radius: 10px; border-left: 5px solid #ffd700;
+        }
+        .options { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        .option-btn {
+            background: rgba(255,255,255,0.1); border: 2px solid rgba(255,215,0,0.5); color: #fff;
+            padding: 15px 20px; border-radius: 10px; font-size: 1.1rem; cursor: pointer; text-align: left;
+            transition: all 0.2s; display: flex; align-items: center; gap: 10px;
+        }
+        .option-btn:hover:not(:disabled) { background: rgba(255,215,0,0.2); border-color: #ffd700; transform: translateX(5px); }
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+        .option-btn .letter {
+            background: #ffd700; color: #1e3c72; width: 30px; height: 30px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;
+        }
+        .option-btn.correct { background: rgba(46, 204, 113, 0.6) !important; border-color: #2ecc71 !important; }
+        .option-btn.wrong { background: rgba(231, 76, 60, 0.6) !important; border-color: #e74c3c !important; }
+        .message-box { text-align: center; padding: 15px; border-radius: 10px; margin: 15px 0; font-size: 1.2rem; font-weight: bold; }
+        .message-box.success { background: rgba(46, 204, 113, 0.3); border: 2px solid #2ecc71; }
+        .message-box.error { background: rgba(231, 76, 60, 0.3); border: 2px solid #e74c3c; }
+        .message-box.info { background: rgba(52, 152, 219, 0.3); border: 2px solid #3498db; }
+        .btn {
+            background: linear-gradient(145deg, #ffd700, #ff8c00); color: #1e3c72; border: none;
+            padding: 12px 30px; border-radius: 25px; font-size: 1.1rem; font-weight: bold;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 0 #b36200; margin: 5px;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #b36200; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b36200; }
+        .btn-secondary { background: rgba(255,255,255,0.2); color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+        .btn-secondary:hover { background: rgba(255,255,255,0.3); }
+        .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+        .controls { display: flex; justify-content: center; margin-top: 10px; }
+        @media (max-width: 768px) {
+            h1 { font-size: 1.6rem; }
+            .board { grid-template-columns: repeat(2, 1fr); }
+            .modal-content { padding: 20px; }
+            .question-text { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🏮 TRÒ CHƠI CÂU HỎI 🏮</h1>
+    <p class="subtitle">Chủ đề: Lễ hội truyền thống Lâm Đồng – Đắk Nông – Bình Thuận</p>
+
+    <div class="board" id="board"></div>
+
+    <div class="controls">
+        <button class="btn btn-secondary" onclick="resetGame()">🔄 Chơi lại</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+    <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+// ==================== DỮ LIỆU CÂU HỎI ====================
+const questions = [
+    {
+        question: "Chủ đề 1 của bài học tập trung vào nội dung nào sau đây?",
+        options: ["Địa lí ngành công nghiệp", "Một số lễ hội truyền thống", "Phát triển giao thông vận tải", "Tài nguyên khoáng sản biển"],
+        correct: 1
+    },
+    {
+        question: "Những nội dung chính cần tìm hiểu ở Chủ đề 1 trên bảng gồm những ý nào?",
+        options: [
+            "Khái niệm lễ hội; kể tên lễ hội tiêu biểu; thời gian và khu vực diễn ra",
+            "Tốc độ tăng trưởng công nghiệp; vốn đầu tư; khu công nghiệp",
+            "Các nhân tố tự nhiên; khó khăn; giải pháp bảo vệ môi trường",
+            "Các trung tâm công nghiệp lớn và ngành mũi nhọn"
+        ],
+        correct: 0
+    },
+    {
+        question: "Ở khu vực cao nguyên Lâm Đồng – Đắk Nông, các lễ hội truyền thống của đồng bào bản địa thường gắn liền với nét văn hóa đặc trưng nào?",
+        options: [
+            "Đua thuyền rồng trên biển",
+            "Văn hóa cồng chiêng và mừng mùa/mừng lúa mới",
+            "Hội đua bò Bảy Núi",
+            "Lễ hội đền Hùng ở đồng bằng Bắc Bộ"
+        ],
+        correct: 1
+    },
+    {
+        question: "Thời điểm phổ biến mà nhiều lễ hội truyền thống của đồng bào Tây Nguyên (như mừng lúa mới, mừng được mùa) thường được tổ chức là khi nào?",
+        options: [
+            "Sau khi thu hoạch mùa màng, lúc bước vào mùa khô hoặc đầu năm mới",
+            "Đúng vào giữa mùa mưa lũ lớn nhất trong năm",
+            "Chỉ diễn ra vào ban đêm ngày 30 Tết",
+            "Tổ chức cố định vào ngày 1 hằng tháng"
+        ],
+        correct: 0
+    },
+    {
+        question: "Lễ hội Katê – một lễ hội truyền thống lớn và đặc sắc của đồng bào dân tộc Chăm ở khu vực Bình Thuận (cũ) – thường diễn ra tại đâu?",
+        options: [
+            "Các tháp Chăm cổ (như tháp Pô Sah Inư) và các làng Chăm",
+            "Trên đỉnh núi Langbiang",
+            "Bên trong các nhà máy thủy điện",
+            "Tại các khu công nghiệp lớn"
+        ],
+        correct: 0
+    },
+    {
+        question: "Lễ hội Cầu Ngư (nghinh Ông) là nét sinh hoạt văn hóa truyền thống tiêu biểu của cộng đồng cư dân nào trong tỉnh Lâm Đồng mới?",
+        options: [
+            "Người trồng cà phê ở Đắk R'lấp",
+            "Người làm chè và ươm tơ ở Bảo Lộc",
+            "Ngư dân vùng ven biển Bình Thuận (cũ)",
+            "Người trồng rau hoa ở Đà Lạt"
+        ],
+        correct: 2
+    },
+    {
+        question: "Mục đích chính của lễ hội Cầu Ngư đối với ngư dân vùng biển là gì?",
+        options: [
+            "Cầu cho mưa thuận gió hòa, đánh bắt hải sản an toàn và bội thu",
+            "Cầu cho đất đai trồng cây công nghiệp không bị sạt lở",
+            "Thi đua sản xuất vật liệu xây dựng",
+            "Tổ chức hội chợ thương mại quốc tế"
+        ],
+        correct: 0
+    },
+    {
+        question: "Khi trình bày phần \"Thời gian, khu vực diễn ra\" của một lễ hội truyền thống, nhóm cần nêu rõ thông tin nào?",
+        options: [
+            "Thời điểm tổ chức trong năm và địa điểm/không gian diễn ra lễ hội",
+            "Số lượng nhà máy và tổng vốn đầu tư của địa phương",
+            "Sản lượng khai thác khoáng sản hằng năm",
+            "Chiều dài các tuyến cao tốc đi qua tỉnh"
+        ],
+        correct: 0
+    },
+    {
+        question: "Việc giữ gìn các lễ hội truyền thống ở cả 3 khu vực (Lâm Đồng, Đắk Nông, Bình Thuận) có ý nghĩa gì nổi bật?",
+        options: [
+            "Giúp bảo tồn bản sắc văn hóa dân tộc và góp phần phát triển du lịch",
+            "Làm mất đi các nghề thủ công truyền thống",
+            "Thay thế hoàn toàn các hoạt động kinh tế khác",
+            "Chỉ phục vụ cho khách du lịch nước ngoài"
+        ],
+        correct: 0
+    },
+    {
+        question: "Khi sáp nhập 3 tỉnh (Lâm Đồng, Đắk Nông, Bình Thuận), kho tàng lễ hội truyền thống của tỉnh Lâm Đồng mới trở nên như thế nào?",
+        options: [
+            "Đa dạng hơn vì kết hợp được cả văn hóa cao nguyên lẫn văn hóa vùng biển",
+            "Thu hẹp lại chỉ còn lễ hội ở một vùng duy nhất",
+            "Không còn lễ hội truyền thống nào được tổ chức",
+            "Chỉ còn các lễ hội hiện đại mới xuất hiện"
+        ],
+        correct: 0
+    }
+];
+
+// ==================== BIẾN TOÀN CỤC ====================
+let allBoardItems = []; // { questionIndex, shuffledOptions, correctShuffledIndex }
+let usedItems = new Set();
+let currentQuestionData = null;
+let answerLocked = false;
+
+// ==================== TIỆN ÍCH ====================
+function shuffleArray(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+// ==================== KHỞI TẠO ====================
+function initGame() {
+    usedItems = new Set();
+    answerLocked = false;
+    currentQuestionData = null;
+
+    // Xáo trộn thứ tự 10 câu hỏi
+    const shuffledIndices = shuffleArray([...Array(questions.length).keys()]);
+
+    allBoardItems = shuffledIndices.map((qIdx) => {
+        const q = questions[qIdx];
+        // Xáo trộn đáp án của từng câu
+        const optsWithIdx = q.options.map((text, i) => ({ text, originalIndex: i }));
+        const shuffled = shuffleArray(optsWithIdx);
+        const correctShuffledIndex = shuffled.findIndex(o => o.originalIndex === q.correct);
+        return { questionIndex: qIdx, shuffledOptions: shuffled, correctShuffledIndex };
+    });
+
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    allBoardItems.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'board-item';
+        div.dataset.index = index;
+        div.innerHTML = `<span class="number">${index + 1}</span>`;
+        div.addEventListener('click', () => openQuestion(index, div));
+        board.appendChild(div);
+    });
+
+    closeModal();
+}
+
+// ==================== MỞ CÂU HỎI ====================
+function openQuestion(index, element) {
+    if (element.classList.contains('used')) return;
+    if (document.getElementById('modal').classList.contains('active')) return;
+
+    const item = allBoardItems[index];
+    if (!item) return;
+
+    const q = questions[item.questionIndex];
+    currentQuestionData = {
+        boardIndex: index,
+        boardElement: element,
+        correctIndex: item.correctShuffledIndex,
+        options: item.shuffledOptions
+    };
+    answerLocked = false;
+
+    let optionsHtml = '';
+    item.shuffledOptions.forEach((opt, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        optionsHtml += `<button class="option-btn" data-opt="${idx}" onclick="answerQuestion(${idx})">
+            <span class="letter">${letter}</span><span>${opt.text}</span>
+        </button>`;
+    });
+
+    const html = `
+        <div class="modal-header">
+            <h2>Câu hỏi ${index + 1}</h2>
+            <div class="question-number">${index + 1}/${allBoardItems.length}</div>
+        </div>
+        <div class="question-text">${q.question}</div>
+        <div class="options" id="optionsArea">${optionsHtml}</div>
+        <div id="messageArea"></div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="revealAnswer()" id="revealBtn">👁️ Hiện đáp án</button>
+            <button class="btn btn-secondary" onclick="closeModal()">Đóng</button>
+        </div>
+    `;
+    openModal(html);
+}
+
+// ==================== TRẢ LỜI ====================
+function answerQuestion(optIndex) {
+    if (answerLocked) return;
+    if (!currentQuestionData) return;
+    answerLocked = true;
+
+    const buttons = document.querySelectorAll('#optionsArea .option-btn');
+    const isCorrect = (optIndex === currentQuestionData.correctIndex);
+
+    buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === currentQuestionData.correctIndex) btn.classList.add('correct');
+        if (idx === optIndex && !isCorrect) btn.classList.add('wrong');
+    });
+
+    const msg = document.getElementById('messageArea');
+    if (isCorrect) {
+        msg.innerHTML = `<div class="message-box success">✅ Chính xác!</div>`;
+    } else {
+        msg.innerHTML = `<div class="message-box error">❌ Chưa đúng. Đáp án đúng đã được tô xanh.</div>`;
+    }
+
+    // Đánh dấu ô đã dùng
+    markUsed(currentQuestionData.boardIndex, currentQuestionData.boardElement);
+
+    // Ẩn nút hiện đáp án
+    const revealBtn = document.getElementById('revealBtn');
+    if (revealBtn) revealBtn.style.display = 'none';
+}
+
+// ==================== HIỆN ĐÁP ÁN (không cần đoán) ====================
+function revealAnswer() {
+    if (!currentQuestionData) return;
+    answerLocked = true;
+
+    const buttons = document.querySelectorAll('#optionsArea .option-btn');
+    buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === currentQuestionData.correctIndex) btn.classList.add('correct');
+    });
+
+    document.getElementById('messageArea').innerHTML = `<div class="message-box info">📖 Đáp án đúng đã được tô xanh.</div>`;
+    markUsed(currentQuestionData.boardIndex, currentQuestionData.boardElement);
+
+    const revealBtn = document.getElementById('revealBtn');
+    if (revealBtn) revealBtn.style.display = 'none';
+}
+
+// ==================== TIỆN ÍCH KHÁC ====================
+function markUsed(index, element) {
+    usedItems.add(index);
+    if (element) element.classList.add('used');
+}
+
+function openModal(html) {
+    document.getElementById('modalContent').innerHTML = html;
+    document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+    document.getElementById('modal').classList.remove('active');
+    answerLocked = false;
+    currentQuestionData = null;
+}
+
+function resetGame() {
+    if (confirm('Bạn có chắc muốn chơi lại? Thứ tự câu hỏi và đáp án sẽ được xáo trộn lại.')) {
+        initGame();
+    }
+}
+
+// ==================== SỰ KIỆN ====================
+document.addEventListener('DOMContentLoaded', initGame);
+</script>
+</body>
+</html>
